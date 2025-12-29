@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Buy {{ item.name }}</title>
+    <script src="https://js.stripe.com/v3/"></script>
+  </head>
+  <body>
+    <h1>{{ item.name }}</h1>
+    <p>{{ item.description }}</p>
+    <p>Price: ${{ item.price }}</p>
+    <button id="buy-button">Buy</button>
+    <script type="text/javascript">
+      var stripe = Stripe('{{ stripe_public_key }}');
+      var buyButton = document.getElementById('buy-button');
+      buyButton.addEventListener('click', function() {
+        // Disable button to prevent double clicks
+        buyButton.disabled = true;
+        buyButton.textContent = 'Processing...';
+        
+        // Create a new Checkout Session using the server-side endpoint 
+        // Redirect to Stripe Session Checkout
+        fetch('/buy/{{ item.id }}/', {method: 'GET'})
+          .then(response => {
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+              return response.json().then(err => Promise.reject(err));
+            }
+            return response.json();
+          })
+          .then(data => {
+            console.log('Session data:', data);
+            if (data.sessionId) {
+              return stripe.redirectToCheckout({ sessionId: data.sessionId });
+            } else if (data.error) {
+              throw new Error(data.error);
+            } else {
+              throw new Error('Не получен sessionId от сервера');
+            }
+          })
+          .catch(error => {
+            console.error('Error:', error);
+            alert('Произошла ошибка: ' + (error.message || error));
+            buyButton.disabled = false;
+            buyButton.textContent = 'Buy';
+          });
+      });
+    </script>
+  </body>
+</html>
+
+

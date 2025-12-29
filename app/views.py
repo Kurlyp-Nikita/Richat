@@ -20,8 +20,15 @@ def buy_item(request, id):
     # Получаем товар по id или возвращаем 404
     item = get_object_or_404(Item, pk=id)
     
+    # Проверяем, что цена валидна
+    if not item.price or item.price <= 0:
+        return JsonResponse({'error': 'Цена товара должна быть больше нуля'}, status=400)
+    
     # Создаем Stripe Checkout Session
     try:
+        # Конвертируем цену в центы (Stripe использует центы)
+        price_in_cents = int(float(item.price) * 100)
+        
         session = stripe.checkout.Session.create(
             payment_method_types=['card'],
             line_items=[{
@@ -29,9 +36,9 @@ def buy_item(request, id):
                     'currency': 'usd',  # Пока используем USD, потом добавим мультивалютность
                     'product_data': {
                         'name': item.name,
-                        'description': item.description,
+                        'description': item.description or '',
                     },
-                    'unit_amount': int(item.price * 100),  # Stripe использует центы
+                    'unit_amount': price_in_cents,
                 },
                 'quantity': 1,
             }],
@@ -80,3 +87,9 @@ def success(request):
 def cancel(request):
     """Страница отмены оплаты"""
     return render(request, 'cancel.html')
+
+
+def home(request):
+    """Главная страница со списком товаров"""
+    items = Item.objects.all()
+    return render(request, 'home.html', {'items': items})
